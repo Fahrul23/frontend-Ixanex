@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-surface text-slate-200 font-sans antialiased;
+  }
+  /* Tabular numbers untuk angka trading */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+}
+
+@layer components {
+  /* Animasi kedip saat nilai berubah */
+  .flash-green {
+    animation: flash-g 0.6s ease-out;
+  }
+  .flash-red {
+    animation: flash-r 0.6s ease-out;
+  }
+}
+
+@keyframes flash-g {
+  0%   { background-color: rgba(16, 185, 129, 0.3); }
+  100% { background-color: transparent; }
+}
+@keyframes flash-r {
+  0%   { background-color: rgba(239, 68, 68, 0.3); }
+  100% { background-color: transparent; }
+}
+
+/* Scrollbar custom */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0D1117; }
+::-webkit-scrollbar-thumb { background: #2A3348; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #3B4A63; }

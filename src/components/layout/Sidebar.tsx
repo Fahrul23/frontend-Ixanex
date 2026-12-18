@@ -4,6 +4,7 @@
  */
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   IcoLive, IcoDashboard, IcoJournal, IcoAnalytics,
   IcoPerformance, IcoModules, IcoTrades, IcoRiskLab,
@@ -35,16 +36,16 @@ const NAV_ITEMS: NavItem[] = [
 
 /* ── Props ── */
 interface Props {
-  active:     string;
-  status:     'LIVE' | 'STALE' | 'OFFLINE';
-  updateAt:   string | null;
-  onNavigate: (page: string) => void;
+  active:   string;
+  status:   'LIVE' | 'STALE' | 'OFFLINE';
+  updateAt: string | null;
 }
 
 /* ── Component ── */
-export function Sidebar({ active, onNavigate }: Props) {
+export function Sidebar({ active }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [search,    setSearch]    = useState('');
+  const navigate = useNavigate();
 
   const W_OPEN   = 240;
   const W_CLOSED = 64;
@@ -165,7 +166,7 @@ export function Sidebar({ active, onNavigate }: Props) {
           return (
             <button
               key={item.id}
-              onClick={() => isEnabled && onNavigate(item.id)}
+              onClick={() => isEnabled && navigate(`/${item.id}`)}
               disabled={!isEnabled}
               title={!isEnabled ? 'Segera hadir' : item.label}
               aria-label={item.label}

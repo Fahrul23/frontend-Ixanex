@@ -4,6 +4,7 @@
  */
 
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { PageHeader } from '../../components/atoms/PageHeader';
 import { StatCard }   from '../../components/atoms/Card';
@@ -21,7 +22,8 @@ function fmtMoney(val: number): string {
   return val < 0 ? `-$${abs}` : `+$${abs}`;
 }
 
-export function JournalPage({ onNavigate }: { onNavigate?: (page: string) => void }) {
+export function JournalPage({ onNavigate: _onNavigate }: { onNavigate?: (page: string) => void }) {
+  const navigate = useNavigate();
   const { loading, trades: allTrades } = useAnalytics('all');
 
   /* ── Filter state ── */
@@ -129,7 +131,7 @@ export function JournalPage({ onNavigate }: { onNavigate?: (page: string) => voi
                 </svg>
                 Export CSV
               </Button>
-              <Button onClick={() => onNavigate?.('analytics')}>
+              <Button onClick={() => navigate('/analytics')}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                 </svg>

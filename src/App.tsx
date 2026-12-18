@@ -1,4 +1,4 @@
-import { useState }       from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useLive }        from './hooks/useLive';
 import { Sidebar }        from './components/layout/Sidebar';
 import { Topbar }         from './components/layout/Topbar';
@@ -7,21 +7,19 @@ import { DashboardPage }  from './pages/dashboard';
 import { JournalPage }    from './pages/journal';
 import { AnalyticsPage }  from './pages/analytics';
 
-type Page = 'live' | 'dashboard' | 'journal' | 'analytics';
-
 export default function App() {
-  const [page, setPage] = useState<Page>('live');
-  const { data } = useLive();
+  const { data }   = useLive();
+  const { pathname } = useLocation();
 
-  const navigate = (id: string) => setPage(id as Page);
+  // Ambil segment pertama sebagai ID halaman aktif untuk sidebar
+  const active = pathname === '/' ? 'live' : pathname.replace('/', '').split('/')[0];
 
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar
-        active={page}
+        active={active}
         status={data.status}
         updateAt={data.received_at}
-        onNavigate={navigate}
       />
 
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -33,10 +31,15 @@ export default function App() {
         />
 
         <div className="flex-1 overflow-hidden">
-          {page === 'live'      && <LivePageFull  data={data} />}
-          {page === 'dashboard' && <DashboardPage />}
-          {page === 'journal'   && <JournalPage   onNavigate={navigate} />}
-          {page === 'analytics' && <AnalyticsPage />}
+          <Routes>
+            <Route path="/"           element={<Navigate to="/live" replace />} />
+            <Route path="/live"       element={<LivePageFull data={data} />} />
+            <Route path="/dashboard"  element={<DashboardPage />} />
+            <Route path="/journal"    element={<JournalPage onNavigate={(id) => window.location.href = `/${id}`} />} />
+            <Route path="/analytics"  element={<AnalyticsPage />} />
+            {/* Fallback — redirect ke live */}
+            <Route path="*"           element={<Navigate to="/live" replace />} />
+          </Routes>
         </div>
       </div>
     </div>

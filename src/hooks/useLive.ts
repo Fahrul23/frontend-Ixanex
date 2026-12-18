@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { DEFAULT_ALIAS } from '../config/api';
 
 export interface Position {
   ticket:      number;
@@ -91,7 +92,7 @@ export function useLive() {
       esRef.current.close();
     }
 
-    const es = new EventSource('/api/live/stream');
+    const es = new EventSource(`/api/live/stream?alias=${DEFAULT_ALIAS}`);
     esRef.current = es;
 
     es.onopen = () => {

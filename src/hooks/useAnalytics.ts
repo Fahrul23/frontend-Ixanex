@@ -6,6 +6,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { TradeRecord } from './useTrades';
+import { API_BASE, DEFAULT_ALIAS } from '../config/api';
 
 export type PeriodFilter =
   | 'all'
@@ -200,35 +201,32 @@ function filterByPeriod(
 /** Ambil semua trade dari API (semua bulan yang tersedia) */
 async function fetchAllTrades(): Promise<TradeRecord[]> {
   try {
-    // Coba endpoint all-trades
-    const res = await fetch('/api/trades/all');
+    const res = await fetch(`${API_BASE}/trades/all?alias=${DEFAULT_ALIAS}`);
     if (res.ok) {
       const data = await res.json() as TradeRecord[];
       if (Array.isArray(data) && data.length > 0) return data;
     }
 
-    // Fallback: ambil 12 bulan terakhir
+    // Fallback: ambil 12 bulan terakhir satu per satu
     const now  = new Date();
     const reqs = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      return fetch(`/api/trades/list?year=${d.getFullYear()}&month=${d.getMonth() + 1}`)
-        .then(r => r.ok ? r.json() as Promise<TradeRecord[]> : Promise.resolve<TradeRecord[]>([]));
+      return fetch(
+        `${API_BASE}/trades/list?alias=${DEFAULT_ALIAS}&year=${d.getFullYear()}&month=${d.getMonth() + 1}`
+      ).then(r => r.ok ? r.json() as Promise<TradeRecord[]> : Promise.resolve<TradeRecord[]>([]));
     });
     const results = await Promise.all(reqs);
     const all     = results.flat() as TradeRecord[];
 
     // Dedup by ticket
     const seen = new Set<number>();
-    const deduped = all.filter(t => {
+    return all.filter(t => {
       if (seen.has(t.ticket)) return false;
       seen.add(t.ticket);
       return true;
     });
-
-    // Kalau API kosong, pakai dummy
-    return deduped.length > 0 ? deduped : buildAllDummyTrades();
   } catch {
-    return buildAllDummyTrades();
+    return [];
   }
 }
 
@@ -256,6 +254,7 @@ export function useAnalytics(period: PeriodFilter, customRange?: DateRange) {
         ...prev,
         loading: false,
         error: err instanceof Error ? err.message : 'Error',
+        metrics: computeMetrics([]),
       }));
     }
   }, [period, customRange?.from, customRange?.to]);

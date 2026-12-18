@@ -71,7 +71,8 @@ interface TradesState {
   trades:   TradeRecord[];
 }
 
-const BASE_URL = '/api/trades';
+import { API_BASE, DEFAULT_ALIAS } from '../config/api';
+const BASE_URL = `${API_BASE}/trades`;
 
 export function useTrades(year: number, month: number) {
   const [state, setState] = useState<TradesState>({
@@ -84,12 +85,12 @@ export function useTrades(year: number, month: number) {
   const fetchData = useCallback(async () => {
     setState(prev => ({ ...prev, loading: true, error: null }));
     try {
+      const alias = DEFAULT_ALIAS;
       const [monthlyRes, tradesRes] = await Promise.all([
-        fetch(`${BASE_URL}/monthly?year=${year}&month=${month}`),
-        fetch(`${BASE_URL}/list?year=${year}&month=${month}`),
+        fetch(`${BASE_URL}/monthly?alias=${alias}&year=${year}&month=${month}`),
+        fetch(`${BASE_URL}/list?alias=${alias}&year=${year}&month=${month}`),
       ]);
 
-      // Kalau endpoint belum ada (404), gunakan dummy data
       const monthly: MonthlyStats = monthlyRes.ok
         ? await monthlyRes.json()
         : buildDummyMonthly(year, month);

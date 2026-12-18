@@ -10,6 +10,7 @@ import { SummaryBar }     from '../../components/dashboard/SummaryBar';
 import { CalendarGrid }   from '../../components/dashboard/CalendarGrid';
 import { StatsPanel }     from '../../components/dashboard/StatsPanel';
 import { DayDetailModal } from '../../components/dashboard/DayDetailModal';
+import { SkeletonCalendarGrid } from '../../components/atoms/Skeleton';
 
 export function DashboardPage() {
   const [current, setCurrent] = useState<Date>(() => {
@@ -128,15 +129,7 @@ export function DashboardPage() {
 
           {/* ── Kalender ── */}
           {loading ? (
-            <div className="flex items-center justify-center h-64">
-              <div className="flex flex-col items-center gap-3">
-                <div
-                  className="w-6 h-6 rounded-full border-2 border-t-transparent animate-spin"
-                  style={{ borderColor: '#3b82f6 transparent transparent transparent' }}
-                />
-                <span className="text-sm" style={{ color: '#6b7a99' }}>Memuat data…</span>
-              </div>
-            </div>
+            <SkeletonCalendarGrid />
           ) : (
             <CalendarGrid
               year={year}

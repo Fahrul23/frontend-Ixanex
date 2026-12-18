@@ -14,22 +14,44 @@ import { buildDummyData }      from './dummyData';
 import { PositionsSection }    from './PositionsSection';
 import { ProtectionSection }   from './ProtectionSection';
 import { RecentClosedSection } from './RecentClosedSection';
+import {
+  SkeletonLiveStats,
+  SkeletonPositionsTable,
+} from '../../components/atoms/Skeleton';
 
 export function LivePageFull({ data: liveData }: { data: LiveData }) {
   const [nowMs, setNowMs] = useState(Date.now());
+  // Tampilkan skeleton selama 1.5 detik pertama sebelum data masuk
+  const [booting, setBooting] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setBooting(false), 1500);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
   const dummy   = buildDummyData();
-  const data    = liveData.account ? liveData : dummy;
   const isDemo  = !liveData.account;
+  const data    = liveData.account ? liveData : dummy;
   const acc     = data.account!;
   const floating = acc.equity - acc.balance;
   const ddPct    = acc.peak_balance > 0 ? ((acc.balance - acc.peak_balance) / acc.peak_balance) * 100 : 0;
 
   const fmtBal = (v: number) => `$${v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+
+  // Skeleton saat booting awal (koneksi SSE belum terbentuk)
+  if (booting && isDemo) {
+    return (
+      <div style={{ backgroundColor: COLORS.bg, height: '100%', overflowY: 'auto' }}>
+        <div style={{ padding: '20px 24px 32px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <SkeletonLiveStats />
+          <SkeletonPositionsTable />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ backgroundColor: COLORS.bg, height: '100%', overflowY: 'auto' }}>

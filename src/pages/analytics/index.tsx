@@ -6,13 +6,17 @@
 import { useState } from 'react';
 import { useAnalytics, PeriodFilter, DateRange } from '../../hooks/useAnalytics';
 import { PageHeader }      from '../../components/atoms/PageHeader';
-import { LoadingSpinner }  from '../../components/atoms/LoadingSpinner';
 import { COLORS }          from '../../helpers/colors';
 import { PeriodFilter as PeriodFilterBar, periodSourceLabel } from './PeriodFilter';
 import { MetricsGrid }     from './MetricsGrid';
 import { AdvancedMetrics } from './AdvancedMetrics';
 import { AssetPanel }      from './AssetPanel';
 import { DayPanel }        from './DayPanel';
+import {
+  SkeletonMetricsGrid,
+  SkeletonAdvancedMetrics,
+  SkeletonAssetDayPanel,
+} from '../../components/atoms/Skeleton';
 
 export function AnalyticsPage() {
   const [period, setPeriod] = useState<PeriodFilter>('all');
@@ -66,7 +70,11 @@ export function AnalyticsPage() {
 
         {/* Main content */}
         {loading ? (
-          <LoadingSpinner text="Memuat data…" />
+          <>
+            <SkeletonMetricsGrid />
+            <SkeletonAdvancedMetrics />
+            <SkeletonAssetDayPanel />
+          </>
         ) : (
           <>
             {/* 6 main metric cards */}

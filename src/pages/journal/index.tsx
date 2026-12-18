@@ -9,12 +9,12 @@ import { useAnalytics } from '../../hooks/useAnalytics';
 import { PageHeader } from '../../components/atoms/PageHeader';
 import { StatCard }   from '../../components/atoms/Card';
 import { Button }     from '../../components/atoms/Button';
-import { LoadingSpinner } from '../../components/atoms/LoadingSpinner';
 import { COLORS, colorOfValue } from '../../helpers/colors';
 import { fmtMoneyPlain } from '../../helpers/format';
 import { normalizeSymbol, marketOf, exportTradesToCSV } from '../../helpers/trade';
 import { FilterBar }  from './FilterBar';
 import { TradeTable } from './TradeTable';
+import { SkeletonJournalTable, SkeletonStatCard } from '../../components/atoms/Skeleton';
 
 function fmtMoney(val: number): string {
   const abs = Math.abs(val).toFixed(2).replace('.', ',');
@@ -96,11 +96,16 @@ export function JournalPage({ onNavigate: _onNavigate }: { onNavigate?: (page: s
     setPage(1);
   }
 
-  /* ── Loading ── */
+  /* ── Loading skeleton ── */
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full" style={{ backgroundColor: COLORS.bg }}>
-        <LoadingSpinner text="Memuat jurnal…" />
+      <div className="flex flex-col h-full overflow-hidden" style={{ backgroundColor: COLORS.bg }}>
+        <div className="flex-1 overflow-y-auto px-6 pt-5 pb-8">
+          <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
+            {Array.from({ length: 4 }).map((_, i) => <SkeletonStatCard key={i} />)}
+          </div>
+          <SkeletonJournalTable />
+        </div>
       </div>
     );
   }

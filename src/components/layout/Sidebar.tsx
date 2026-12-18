@@ -1,10 +1,13 @@
 /**
- * Sidebar — collapsible nav dengan animasi
- * Expand (240px) ↔ Collapse (64px)
+ * Sidebar — responsive nav
+ * Mobile  (<768px) : hidden sidebar + fixed bottom navigation bar (4 icons)
+ * Tablet  (768–1279px): sidebar collapsed (icon only) by default
+ * Desktop (≥1280px): expand/collapse behaviour (unchanged)
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import {
   IcoLive, IcoDashboard, IcoJournal, IcoAnalytics,
   IcoPerformance, IcoModules, IcoTrades, IcoRiskLab,
@@ -34,19 +37,90 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'settings',    label: 'Settings',    Icon: IcoSettings,    enabled: false },
 ];
 
-/* ── Props ── */
+/* Only the 4 enabled pages appear in the mobile bottom bar */
+const MOBILE_NAV = NAV_ITEMS.filter(i => i.enabled);
+
 interface Props {
   active:   string;
   status:   'LIVE' | 'STALE' | 'OFFLINE';
   updateAt: string | null;
 }
 
-/* ── Component ── */
 export function Sidebar({ active }: Props) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [search,    setSearch]    = useState('');
+  const bp = useBreakpoint();
   const navigate = useNavigate();
 
+  /* On tablet, start collapsed; on desktop, start expanded */
+  const [collapsed, setCollapsed] = useState<boolean>(() => bp !== 'desktop');
+  const [search,    setSearch]    = useState('');
+
+  /* Sync initial collapsed state when breakpoint changes */
+  useEffect(() => {
+    if (bp === 'desktop') setCollapsed(false);
+    else if (bp === 'tablet') setCollapsed(true);
+    // mobile: sidebar is hidden entirely — no need to change collapsed state
+  }, [bp]);
+
+  /* ── Mobile: render only fixed bottom nav bar ── */
+  if (bp === 'mobile') {
+    return (
+      <nav
+        style={{
+          position:        'fixed',
+          bottom:          0,
+          left:            0,
+          right:           0,
+          zIndex:          50,
+          height:          '60px',
+          backgroundColor: '#0d1117',
+          borderTop:       '1px solid #1e2d45',
+          display:         'flex',
+          alignItems:      'center',
+          justifyContent:  'space-around',
+          padding:         '0 8px',
+        }}
+        aria-label="Bottom navigation"
+      >
+        {MOBILE_NAV.map(item => {
+          const isActive = item.id === active;
+          return (
+            <button
+              key={item.id}
+              onClick={() => navigate(`/${item.id}`)}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
+              style={{
+                display:         'flex',
+                flexDirection:   'column',
+                alignItems:      'center',
+                justifyContent:  'center',
+                gap:             '3px',
+                flex:            1,
+                height:          '100%',
+                border:          'none',
+                backgroundColor: 'transparent',
+                color:           isActive ? '#2563eb' : '#4b5a7a',
+                cursor:          'pointer',
+                transition:      'color 0.18s ease',
+                padding:         '0',
+              }}
+              onMouseEnter={e => { if (!isActive) e.currentTarget.style.color = '#8899bb'; }}
+              onMouseLeave={e => { if (!isActive) e.currentTarget.style.color = '#4b5a7a'; }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '24px', height: '24px' }}>
+                <item.Icon />
+              </span>
+              <span style={{ fontSize: '9px', fontWeight: isActive ? 700 : 500, lineHeight: 1 }}>
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+    );
+  }
+
+  /* ── Tablet / Desktop: collapsible sidebar ── */
   const W_OPEN   = 240;
   const W_CLOSED = 64;
   const width    = collapsed ? W_CLOSED : W_OPEN;
@@ -76,7 +150,6 @@ export function Sidebar({ active }: Props) {
         flexShrink: 0, minHeight: '64px', gap: '8px',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden', flex: 1, minWidth: 0 }}>
-          {/* Logo mark */}
           <div style={{
             width: '34px', height: '34px', flexShrink: 0,
             borderRadius: '10px', backgroundColor: '#2563eb',
@@ -96,7 +169,6 @@ export function Sidebar({ active }: Props) {
           </span>
         </div>
 
-        {/* Toggle — always visible, arrow rotates */}
         <button
           onClick={() => setCollapsed(c => !c)}
           aria-label={collapsed ? 'Buka sidebar' : 'Tutup sidebar'}
@@ -198,12 +270,10 @@ export function Sidebar({ active }: Props) {
               onMouseDown={e => { if (isEnabled) e.currentTarget.style.transform = 'scale(0.97)'; }}
               onMouseUp={e => { e.currentTarget.style.transform = 'scale(1)'; }}
             >
-              {/* Icon */}
               <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px' }}>
                 <item.Icon />
               </span>
 
-              {/* Label */}
               <span style={{
                 overflow: 'hidden',
                 maxWidth: collapsed ? '0px' : '160px',
@@ -214,7 +284,6 @@ export function Sidebar({ active }: Props) {
                 {item.label}
               </span>
 
-              {/* Soon badge */}
               {!isEnabled && !collapsed && (
                 <span style={{
                   marginLeft: 'auto', fontSize: '9px', fontWeight: 600,
@@ -242,7 +311,6 @@ export function Sidebar({ active }: Props) {
           overflow: 'hidden', flex: 1, minWidth: 0,
           justifyContent: collapsed ? 'center' : 'flex-start',
         }}>
-          {/* Avatar */}
           <div
             onClick={() => collapsed && setCollapsed(false)}
             title={collapsed ? 'Buka sidebar' : ''}
@@ -258,7 +326,6 @@ export function Sidebar({ active }: Props) {
             F
           </div>
 
-          {/* Name + email */}
           <div style={{
             overflow: 'hidden',
             maxWidth: collapsed ? '0px' : '140px',
@@ -271,7 +338,6 @@ export function Sidebar({ active }: Props) {
           </div>
         </div>
 
-        {/* Logout */}
         {!collapsed && (
           <button
             aria-label="Logout" title="Logout"

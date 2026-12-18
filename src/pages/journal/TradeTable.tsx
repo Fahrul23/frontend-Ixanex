@@ -1,9 +1,11 @@
 /**
  * TradeTable — tabel trade + pagination untuk JournalPage
+ * Mobile: card list; Tablet/Desktop: table
  */
 
 import React from 'react';
 import { TradeRecord } from '../../hooks/useTrades';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { Pagination } from '../../components/atoms/Pagination';
 import { normalizeSymbol, marketOf } from '../../helpers/trade';
 import { fmtDateTime } from '../../helpers/format';
@@ -46,6 +48,51 @@ function MktBadge({ market }: { market: string }) {
   );
 }
 
+/* ── Mobile card for a single trade ── */
+function TradeCard({ t }: { t: TradeRecord }) {
+  const sym    = normalizeSymbol(t.symbol);
+  const market = marketOf(t.symbol);
+  const netPnl = t.profit;
+  const roi    = t.r_multiple;
+
+  return (
+    <div style={{
+      borderRadius: '12px',
+      border: '1px solid #1e2d45',
+      backgroundColor: '#0d1117',
+      padding: '12px 16px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '8px',
+    }}>
+      {/* Row 1: symbol + badge + P/L */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <span style={{ fontWeight: 700, fontSize: '14px', color: '#e2e8f0' }}>{sym}</span>
+        <MktBadge market={market} />
+        <PosBadge type={t.type} />
+        <span style={{ marginLeft: 'auto', fontWeight: 700, fontSize: '14px', color: colorOf(netPnl), fontVariantNumeric: 'tabular-nums' }}>
+          {fmtMoney(netPnl)}
+        </span>
+      </div>
+
+      {/* Row 2: entry / exit / lot */}
+      <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#8899bb' }}>
+        <span>Entry <span style={{ fontVariantNumeric: 'tabular-nums' }}>{t.open_price.toFixed(2)}</span></span>
+        <span>Exit <span style={{ fontVariantNumeric: 'tabular-nums' }}>{t.close_price.toFixed(2)}</span></span>
+        <span>{t.lot.toFixed(2)} lot</span>
+        {roi !== null && (
+          <span style={{ marginLeft: 'auto', fontWeight: 700, color: colorOf(roi), fontVariantNumeric: 'tabular-nums' }}>
+            {roi >= 0 ? '+' : ''}{roi.toFixed(2)}R
+          </span>
+        )}
+      </div>
+
+      {/* Row 3: close time */}
+      <div style={{ fontSize: '11px', color: '#4b5a7a' }}>{fmtDateTime(t.close_time)}</div>
+    </div>
+  );
+}
+
 interface Props {
   pageRows:  TradeRecord[];
   filtered:  TradeRecord[];
@@ -56,6 +103,34 @@ interface Props {
 }
 
 export function TradeTable({ pageRows, filtered, page, pageSize, onPage, onPageSize }: Props) {
+  const bp = useBreakpoint();
+  const isMobile = bp === 'mobile';
+
+  /* ── Mobile: card list ── */
+  if (isMobile) {
+    return (
+      <>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {pageRows.length === 0 ? (
+            <div style={{ padding: '32px', textAlign: 'center', color: '#4b5a7a', fontSize: '13px' }}>
+              Tidak ada trade yang sesuai filter.
+            </div>
+          ) : pageRows.map(t => (
+            <TradeCard key={t.id} t={t} />
+          ))}
+        </div>
+        <Pagination
+          total={filtered.length}
+          page={page}
+          pageSize={pageSize}
+          onPage={onPage}
+          onPageSize={onPageSize}
+        />
+      </>
+    );
+  }
+
+  /* ── Tablet / Desktop: table ── */
   return (
     <>
       <div className="rounded-xl overflow-hidden" style={{ border: '1px solid #1e2d45' }}>

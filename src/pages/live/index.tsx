@@ -1,10 +1,11 @@
 /**
  * LivePage — Monitoring Posisi Live
- * Menggunakan section components + dummy data saat server offline.
+ * Responsive: mobile / tablet / desktop
  */
 
 import { useEffect, useState } from 'react';
 import { LiveData } from '../../hooks/useLive';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { PageHeader } from '../../components/atoms/PageHeader';
 import { StatCard }   from '../../components/atoms/Card';
 import { StatusPill } from '../../components/atoms/Badge';
@@ -20,8 +21,8 @@ import {
 } from '../../components/atoms/Skeleton';
 
 export function LivePageFull({ data: liveData }: { data: LiveData }) {
+  const bp = useBreakpoint();
   const [nowMs, setNowMs] = useState(Date.now());
-  // Tampilkan skeleton selama 1.5 detik pertama sebelum data masuk
   const [booting, setBooting] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setBooting(false), 1500);
@@ -41,7 +42,6 @@ export function LivePageFull({ data: liveData }: { data: LiveData }) {
 
   const fmtBal = (v: number) => `$${v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 
-  // Skeleton saat booting awal (koneksi SSE belum terbentuk)
   if (booting && isDemo) {
     return (
       <div style={{ backgroundColor: COLORS.bg, height: '100%', overflowY: 'auto' }}>
@@ -53,9 +53,24 @@ export function LivePageFull({ data: liveData }: { data: LiveData }) {
     );
   }
 
+  /* ── Responsive stat card grid ── */
+  // mobile: 2-col wrap, tablet: 3-col, desktop: 5-col (single row)
+  const statGridStyle: React.CSSProperties = bp === 'mobile'
+    ? { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }
+    : bp === 'tablet'
+    ? { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }
+    : { display: 'flex', gap: '12px' };
+
+  /* ── Guards + RecentClosed layout ── */
+  const bottomSectionStyle: React.CSSProperties = bp === 'mobile'
+    ? { display: 'flex', flexDirection: 'column', gap: '12px' }
+    : { display: 'flex', gap: '12px', alignItems: 'flex-start' };
+
+  const padding = bp === 'mobile' ? '16px 12px 32px' : '20px 24px 32px';
+
   return (
     <div style={{ backgroundColor: COLORS.bg, height: '100%', overflowY: 'auto' }}>
-      <div style={{ padding: '20px 24px 32px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ padding, display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
         <PageHeader
           breadcrumb="Live Monitoring"
@@ -79,7 +94,8 @@ export function LivePageFull({ data: liveData }: { data: LiveData }) {
           }
         />
 
-        <div style={{ display: 'flex', gap: '12px' }}>
+        {/* Stat cards — responsive grid */}
+        <div style={statGridStyle}>
           <StatCard label="Balance"       value={fmtBal(acc.balance)} />
           <StatCard label="Equity"        value={fmtBal(acc.equity)}
             valueColor={floating >= 0 ? COLORS.green : COLORS.red}
@@ -96,7 +112,8 @@ export function LivePageFull({ data: liveData }: { data: LiveData }) {
 
         <PositionsSection positions={data.positions} nowMs={nowMs} />
 
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+        {/* Guards + RecentClosed: stack on mobile */}
+        <div style={bottomSectionStyle}>
           {data.guards && <ProtectionSection guards={data.guards} />}
           <RecentClosedSection trades={data.recentClosed} />
         </div>

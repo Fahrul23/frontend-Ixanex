@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { LiveData } from '../../hooks/useLive';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { COLORS }    from '../../helpers/colors';
 import { fmtPctRaw } from '../../helpers/format';
 import { ProgressBar } from '../../components/atoms';
@@ -11,6 +12,7 @@ import { ProgressBar } from '../../components/atoms';
 const C = COLORS;
 
 export function ProtectionSection({ guards }: { guards: NonNullable<LiveData['guards']> }) {
+  const bp = useBreakpoint();
   const ddColor   = guards.ddt_dd_pct > 10 ? C.red : guards.ddt_dd_pct > 5 ? C.amber : C.green;
   const dttFactor = guards.ddt_factor === 1 ? '1.0× Normal'
     : guards.ddt_factor === 0.5 ? '0.5× Throttled' : '0.25× Heavy';
@@ -27,7 +29,9 @@ export function ProtectionSection({ guards }: { guards: NonNullable<LiveData['gu
       backgroundColor: C.card, border: `1px solid ${C.border}`,
       borderRadius: '16px', padding: '18px 20px',
       display: 'flex', flexDirection: 'column', gap: '14px',
-      width: '280px', flexShrink: 0,
+      /* On mobile: full width; on tablet+: fixed 280px */
+      width: bp === 'mobile' ? '100%' : '280px',
+      flexShrink: 0,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={C.textSub} strokeWidth="2">

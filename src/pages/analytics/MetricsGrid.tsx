@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { AnalyticsMetrics } from '../../hooks/useAnalytics';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MetricCard } from '../../components/atoms/Card';
 import { colorOfValue } from '../../helpers/colors';
 import { fmtMoney, fmtMoneyPlain, fmtPct } from '../../helpers/format';
@@ -41,6 +42,10 @@ interface Props {
 }
 
 export function MetricsGrid({ m }: Props) {
+  const bp = useBreakpoint();
+  /* mobile: 1 col, tablet: 2 col, desktop: 3 col */
+  const cols = bp === 'mobile' ? 1 : bp === 'tablet' ? 2 : 3;
+
   /* ── Profit Factor value node ── */
   const pfNode = (() => {
     if (!m || m.profitFactor === null) return <span style={{ color: '#4b5a7a' }}>—</span>;
@@ -56,7 +61,7 @@ export function MetricsGrid({ m }: Props) {
   })();
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: '16px' }}>
 
       {/* 1 — Net P&L */}
       <MetricCard

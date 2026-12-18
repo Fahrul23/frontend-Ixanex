@@ -1,7 +1,7 @@
 /**
  * CalendarGrid — kalender trading bulanan
- * Tiap hari = card terpisah dengan border-radius besar
- * Sesuai desain PTrack
+ * Mobile: daftar harian vertikal
+ * Tablet/Desktop: 7-kolom grid
  */
 
 import { useMemo } from 'react';
@@ -10,6 +10,7 @@ import {
   eachDayOfInterval, isSameMonth, format,
 } from 'date-fns';
 import { DailyStats } from '../../hooks/useTrades';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 
 interface Props {
   year:       number;
@@ -37,6 +38,9 @@ function fmtPnl(val: number): string {
 }
 
 export function CalendarGrid({ year, month, dailyStats, onDayClick }: Props) {
+  const bp = useBreakpoint();
+  const isMobile = bp === 'mobile';
+
   const statsMap = useMemo(() => {
     const m = new Map<string, DailyStats>();
     dailyStats.forEach(d => m.set(d.date, d));
@@ -47,6 +51,89 @@ export function CalendarGrid({ year, month, dailyStats, onDayClick }: Props) {
   const today   = format(new Date(), 'yyyy-MM-dd');
   const monthDt = new Date(year, month - 1, 1);
 
+  /* ── Mobile: render as a vertical daily list ── */
+  if (isMobile) {
+    // Get all days in the month
+    const allDays = eachDayOfInterval({
+      start: startOfMonth(monthDt),
+      end:   endOfMonth(monthDt),
+    });
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {allDays.map(day => {
+          const key    = format(day, 'yyyy-MM-dd');
+          const stats  = statsMap.get(key);
+          const isToday = key === today;
+          const hasTrades = !!stats && stats.trades > 0;
+          const pnl    = stats?.netPnl ?? 0;
+          const pnlColor = pnl > 0 ? '#34d399' : '#f87171';
+          const bg = hasTrades
+            ? pnl > 0 ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.10)'
+            : '#1a2235';
+          const border = isToday ? '1.5px solid #3b82f6'
+            : hasTrades
+              ? pnl > 0 ? '1px solid rgba(52,211,153,0.3)' : '1px solid rgba(248,113,113,0.3)'
+              : '1px solid #1e2d45';
+
+          return (
+            <button
+              key={key}
+              onClick={() => hasTrades && onDayClick(key)}
+              style={{
+                width: '100%',
+                borderRadius: '10px',
+                backgroundColor: bg,
+                border,
+                cursor: hasTrades ? 'pointer' : 'default',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '10px 14px',
+                textAlign: 'left',
+              }}
+            >
+              {/* Date number */}
+              <span style={{
+                fontWeight: 700, fontSize: '16px', minWidth: '28px',
+                color: isToday ? '#60a5fa' : '#e2e8f0',
+                lineHeight: 1,
+              }}>
+                {format(day, 'd')}
+              </span>
+              {/* Day label */}
+              <span style={{ fontSize: '12px', color: '#6b7a99', minWidth: '36px' }}>
+                {format(day, 'EEE')}
+              </span>
+
+              {hasTrades ? (
+                <>
+                  {/* P/L */}
+                  <span style={{ fontWeight: 700, fontSize: '13px', color: pnlColor, fontVariantNumeric: 'tabular-nums', marginLeft: 'auto' }}>
+                    {fmtPnl(pnl)}
+                  </span>
+                  {/* Win/loss dots */}
+                  <div style={{ display: 'flex', gap: '3px', alignItems: 'center' }}>
+                    {Array.from({ length: Math.min(stats!.trades, 5) }).map((_, i) => (
+                      <span key={i} style={{
+                        width: '7px', height: '7px', borderRadius: '50%',
+                        backgroundColor: i < stats!.wins ? '#34d399' : '#f87171',
+                        display: 'inline-block',
+                      }} />
+                    ))}
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#6b7a99' }}>{stats!.trades} trade</span>
+                </>
+              ) : (
+                <span style={{ fontSize: '12px', color: '#3a4a62', marginLeft: 'auto' }}>—</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  /* ── Tablet / Desktop: 7-column grid (unchanged) ── */
   return (
     <div className="select-none">
       {/* ── Header hari ── */}

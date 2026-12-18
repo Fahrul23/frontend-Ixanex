@@ -6,6 +6,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAnalytics } from '../../hooks/useAnalytics';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { PageHeader } from '../../components/atoms/PageHeader';
 import { StatCard }   from '../../components/atoms/Card';
 import { Button }     from '../../components/atoms/Button';
@@ -24,6 +25,8 @@ function fmtMoney(val: number): string {
 
 export function JournalPage({ onNavigate: _onNavigate }: { onNavigate?: (page: string) => void }) {
   const navigate = useNavigate();
+  const bp = useBreakpoint();
+  const isMobile = bp === 'mobile';
   const { loading, trades: allTrades } = useAnalytics('all');
 
   /* ── Filter state ── */
@@ -146,8 +149,8 @@ export function JournalPage({ onNavigate: _onNavigate }: { onNavigate?: (page: s
           }
         />
 
-        {/* ── Stat cards ── */}
-        <div className="flex gap-3 mb-5">
+        {/* ── Stat cards — 2×2 on mobile, row on tablet/desktop ── */}
+        <div className={isMobile ? 'grid grid-cols-2 gap-3 mb-5' : 'flex gap-3 mb-5'}>
           <StatCard label="Saldo Jurnal"   value={fmtMoneyPlain(totalPnl)} />
           <StatCard label="Risiko / Trade" value={`$${(avgRisk * 100).toFixed(2).replace('.', ',')}`} />
           <StatCard label="P/L Hari Ini"   value={fmtMoney(todayPnl)} valueColor={colorOfValue(todayPnl)} />

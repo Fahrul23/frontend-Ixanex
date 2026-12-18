@@ -3,6 +3,7 @@
  */
 
 import { AnalyticsMetrics } from '../../hooks/useAnalytics';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MetricCard } from '../../components/atoms/Card';
 import { colorOfValue } from '../../helpers/colors';
 import {
@@ -17,14 +18,21 @@ function fmtMoneySigned(val: number): string {
 }
 
 export function AdvancedMetrics({ m }: { m: AnalyticsMetrics }) {
+  const bp = useBreakpoint();
+  const isMobile = bp === 'mobile';
+  /* Row 1: 4 cols on desktop, 2 on mobile/tablet */
+  const row1Cols = isMobile ? 2 : 4;
+  /* Row 2: 3 cols on desktop, 2 on mobile, 3 on tablet */
+  const row2Cols = isMobile ? 2 : 3;
+
   return (
     <div className="mt-6">
       <h2 className="text-base font-bold text-slate-100 mb-4">
         Metrik Performa Lanjutan
       </h2>
 
-      {/* Row 1: 4 kartu */}
-      <div className="grid grid-cols-4 gap-4 mb-4">
+      {/* Row 1 */}
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${row1Cols}, 1fr)`, gap: '16px', marginBottom: '16px' }}>
 
         {/* Return (TWR) */}
         <MetricCard
@@ -95,8 +103,8 @@ export function AdvancedMetrics({ m }: { m: AnalyticsMetrics }) {
         />
       </div>
 
-      {/* Row 2: 3 kartu */}
-      <div className="grid grid-cols-3 gap-4">
+      {/* Row 2 */}
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${row2Cols}, 1fr)`, gap: '16px' }}>
 
         {/* Payoff Ratio */}
         <MetricCard

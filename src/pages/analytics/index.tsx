@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { useAnalytics, PeriodFilter, DateRange } from '../../hooks/useAnalytics';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { PageHeader }      from '../../components/atoms/PageHeader';
 import { COLORS }          from '../../helpers/colors';
 import { PeriodFilter as PeriodFilterBar, periodSourceLabel } from './PeriodFilter';
@@ -26,6 +27,9 @@ export function AnalyticsPage() {
     return { from: from.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
   });
 
+  const bp = useBreakpoint();
+  const isMobile = bp === 'mobile';
+
   const { loading, metrics, trades } = useAnalytics(
     period,
     period === 'custom' ? range : undefined,
@@ -33,9 +37,12 @@ export function AnalyticsPage() {
 
   const sourceLabel = periodSourceLabel(period, range);
 
+  /* Column layout for AssetPanel + DayPanel */
+  const panelGridCols = isMobile ? '1fr' : '1fr 1fr';
+
   return (
     <div className="flex flex-col h-full overflow-hidden" style={{ backgroundColor: COLORS.bg }}>
-      <div className="flex-1 overflow-y-auto px-6 pt-5 pb-8">
+      <div className="flex-1 overflow-y-auto px-3 md:px-6 pt-5 pb-8">
 
         <PageHeader
           breadcrumb="Analytics"
@@ -77,14 +84,14 @@ export function AnalyticsPage() {
           </>
         ) : (
           <>
-            {/* 6 main metric cards */}
+            {/* 6 main metric cards — responsive grid handled inside MetricsGrid */}
             <MetricsGrid m={metrics} />
 
-            {/* Advanced metrics: TWR, Avg R, Avg Win/Loss, Payoff, Sharpe, Sortino */}
+            {/* Advanced metrics */}
             {metrics && <AdvancedMetrics m={metrics} />}
 
-            {/* Performa per Aset + per Hari */}
-            <div className="mt-6 grid grid-cols-2 gap-4">
+            {/* Performa per Aset + per Hari — stack on mobile */}
+            <div className="mt-6" style={{ display: 'grid', gridTemplateColumns: panelGridCols, gap: '16px' }}>
               <AssetPanel trades={trades} />
               <DayPanel   trades={trades} />
             </div>

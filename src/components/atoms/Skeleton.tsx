@@ -116,8 +116,9 @@ export function SkeletonPositionsTable() {
 // ── Analytics skeletons ──────────────────────────────────────────────────────
 
 export function SkeletonMetricsGrid() {
+  // Use a simple 1–3 column skeleton; CSS grid handles responsive display
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 16 }}>
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} style={{
           padding: '18px 20px', borderRadius: 14,
@@ -179,10 +180,10 @@ export function SkeletonCalendarGrid() {
   return (
     <div>
       {/* Summary bar */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+      <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
         {Array.from({ length: 4 }).map((_, i) => <SkeletonStatCard key={i} />)}
       </div>
-      {/* Day-of-week headers */}
+      {/* Day-of-week headers — hidden on small screens, shown on larger */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 6 }}>
         {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => (
           <div key={d} style={{ textAlign: 'center', padding: '4px 0' }}>
@@ -190,8 +191,8 @@ export function SkeletonCalendarGrid() {
           </div>
         ))}
       </div>
-      {/* 5 weeks × 7 days */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+      {/* 5 weeks × 7 days or mobile list */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 6 }}>
         {Array.from({ length: 35 }).map((_, i) => <SkeletonCalendarCell key={i} />)}
       </div>
     </div>

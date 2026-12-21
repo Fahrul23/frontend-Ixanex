@@ -71,7 +71,7 @@ export interface ClosedTrade {
   close_reason: string;
 }
 
-const POLL_INTERVAL = 3_000;
+const POLL_INTERVAL = 3_000; // ms — polling tiap 3 detik
 const MAX_RECENT    = 10;
 
 // ── Hitung contract size dari nama simbol ────────────────────────

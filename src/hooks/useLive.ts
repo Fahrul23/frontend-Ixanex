@@ -70,14 +70,65 @@ export interface ClosedTrade {
   close_reason: string;
 }
 
-const RECONNECT_DELAY  = 5_000;   // 5 detik sebelum reconnect SSE
-const POLL_INTERVAL    = 15_000;  // poll HTTP tiap 15 detik sebagai fallback
-const MAX_RECENT       = 10;
+// ── Opsi A: polling interval 3 detik ──────────────────────────────
+const POLL_INTERVAL = 3_000;
+const MAX_RECENT    = 10;
 
-/** Ambil snapshot via HTTP (fallback saat SSE putus) */
-async function fetchSnapshotHTTP(): Promise<Partial<LiveData> | null> {
+// ── Opsi B: kalkulasi profit lokal ────────────────────────────────
+/**
+ * Hitung ulang profit posisi dari harga terbaru (bid untuk BUY, ask untuk SELL).
+ * Menggunakan contract size XAU: 1 lot = 100 oz → 1 point = lot × 100 × point_value
+ * Ini estimasi — cukup akurat untuk monitoring, bukan untuk eksekusi.
+ */
+function recalcProfit(
+  pos: Position,
+  bid: number,
+  ask: number,
+): number {
+  if (bid <= 0 || ask <= 0) return pos.profit;
+
+  // Harga penutupan saat ini
+  const curPrice = pos.type === 'BUY' ? bid : ask;
+
+  // Pips bergerak dari open
+  const priceDiff = pos.type === 'BUY'
+    ? curPrice - pos.open_price
+    : pos.open_price - curPrice;
+
+  // Estimasi profit (kontrak XAU standar Exness: 1 lot = 100 oz, harga dalam USD)
+  // Untuk simbol lain rumus bisa berbeda, tapi ini cukup untuk monitoring
+  const profitEstimate = priceDiff * pos.lot * 100;
+
+  // Tambahkan komisi & swap dari data asli
+  return parseFloat((profitEstimate + pos.commission + pos.swap).toFixed(2));
+}
+
+/**
+ * Update posisi dengan profit yang dihitung ulang dari harga market terbaru.
+ * Juga update price_now supaya kolom "HARGA INI" bergerak.
+ */
+function applyLivePrices(
+  positions: Position[],
+  market: MarketInfo | null,
+): Position[] {
+  if (!market || market.bid <= 0) return positions;
+
+  return positions.map(pos => ({
+    ...pos,
+    // Update price_now ke harga market sekarang
+    price_now: pos.type === 'BUY' ? market.bid : market.ask,
+    // Hitung ulang profit
+    profit: recalcProfit(pos, market.bid, market.ask),
+  }));
+}
+
+// ── Fetch snapshot via HTTP ────────────────────────────────────────
+async function fetchSnapshot(): Promise<Partial<LiveData> | null> {
   try {
-    const res = await fetch(`${API_BASE}/live/snapshot?alias=${DEFAULT_ALIAS}`);
+    const res = await fetch(
+      `${API_BASE}/live/snapshot?alias=${DEFAULT_ALIAS}`,
+      { signal: AbortSignal.timeout(5000) } // timeout 5 detik per request
+    );
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -85,6 +136,7 @@ async function fetchSnapshotHTTP(): Promise<Partial<LiveData> | null> {
   }
 }
 
+// ── Hook utama ─────────────────────────────────────────────────────
 export function useLive() {
   const [data, setData] = useState<LiveData>({
     status:       'OFFLINE',
@@ -97,127 +149,85 @@ export function useLive() {
   });
   const [connected, setConnected] = useState(false);
 
-  const esRef           = useRef<EventSource | null>(null);
-  const reconnectTimer  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollTimer       = useRef<ReturnType<typeof setInterval> | null>(null);
-  const sseWorking      = useRef(false); // true kalau SSE menerima event
+  // Simpan market & posisi asli dari backend (sebelum kalkulasi lokal)
+  const marketRef    = useRef<MarketInfo | null>(null);
+  const positionsRef = useRef<Position[]>([]);
 
-  // ── Apply payload ke state ────────────────────────────────────────
-  const applyPayload = useCallback((payload: Partial<LiveData>) => {
-    setData(prev => ({
-      ...prev,
-      status:      (payload.status      ?? prev.status) as LiveData['status'],
-      received_at: payload.received_at  ?? prev.received_at,
-      account:     payload.account      ?? prev.account,
-      guards:      payload.guards       ?? prev.guards,
-      market:      payload.market       ?? prev.market,
-      positions:   Array.isArray(payload.positions) ? payload.positions : prev.positions,
-    }));
+  // ── Terapkan snapshot dari backend ──────────────────────────────
+  const applySnapshot = useCallback((snap: Partial<LiveData>) => {
+    if (snap.market)    marketRef.current    = snap.market;
+    if (snap.positions) positionsRef.current = snap.positions;
+
+    setData(prev => {
+      const newPositions = snap.positions ?? prev.positions;
+      const market       = snap.market    ?? prev.market;
+
+      // Langsung kalkulasi profit dari harga terbaru
+      const livePositions = applyLivePrices(newPositions, market);
+
+      // Hitung total floating dari posisi yang sudah di-recalc
+      const totalFloating = livePositions.reduce((s, p) => s + p.profit, 0);
+
+      // Update equity secara lokal (balance + floating terbaru)
+      const account = snap.account ?? prev.account;
+      const updatedAccount = account
+        ? { ...account, equity: account.balance + totalFloating }
+        : prev.account;
+
+      return {
+        ...prev,
+        status:      (snap.status      ?? prev.status) as LiveData['status'],
+        received_at: snap.received_at  ?? prev.received_at,
+        account:     updatedAccount,
+        guards:      snap.guards       ?? prev.guards,
+        market:      snap.market       ?? prev.market,
+        positions:   livePositions,
+      };
+    });
+
+    setConnected(snap.status === 'LIVE' || snap.status === 'STALE');
   }, []);
 
-  // ── HTTP polling (fallback kalau SSE tidak bekerja) ───────────────
-  const startPolling = useCallback(() => {
-    if (pollTimer.current) return; // sudah jalan
-    pollTimer.current = setInterval(async () => {
-      if (sseWorking.current) {
-        // SSE sudah bekerja lagi — stop polling
-        clearInterval(pollTimer.current!);
-        pollTimer.current = null;
-        return;
-      }
-      const snap = await fetchSnapshotHTTP();
-      if (snap) applyPayload(snap);
-    }, POLL_INTERVAL);
-  }, [applyPayload]);
-
-  const stopPolling = useCallback(() => {
-    if (pollTimer.current) {
-      clearInterval(pollTimer.current);
-      pollTimer.current = null;
-    }
-  }, []);
-
-  // ── Koneksi SSE ───────────────────────────────────────────────────
-  const connect = useCallback(() => {
-    if (esRef.current) esRef.current.close();
-    sseWorking.current = false;
-
-    const es = new EventSource(`${API_BASE}/live/stream?alias=${DEFAULT_ALIAS}`);
-    esRef.current = es;
-
-    es.onopen = () => {
-      setConnected(true);
-      sseWorking.current = true;
-      stopPolling(); // SSE hidup, tidak perlu polling
-      if (reconnectTimer.current) {
-        clearTimeout(reconnectTimer.current);
-        reconnectTimer.current = null;
-      }
-    };
-
-    es.addEventListener('snapshot', (e) => {
-      try {
-        sseWorking.current = true;
-        const payload = JSON.parse(e.data);
-        applyPayload({
-          status:      payload.status      ?? 'LIVE',
-          received_at: payload.received_at ?? new Date().toISOString(),
-          account:     payload.account,
-          guards:      payload.guards,
-          market:      payload.market,
-          positions:   payload.positions   ?? [],
-        });
-      } catch { /* ignore */ }
-    });
-
-    es.addEventListener('status', (e) => {
-      try {
-        sseWorking.current = true;
-        const { status } = JSON.parse(e.data);
-        setData(prev => ({
-          ...prev,
-          status: status as LiveData['status'],
-          positions: status === 'OFFLINE' ? [] : prev.positions,
-        }));
-      } catch { /* ignore */ }
-    });
-
-    es.addEventListener('trade_closed', (e) => {
-      try {
-        const trade = JSON.parse(e.data) as ClosedTrade;
-        setData(prev => ({
-          ...prev,
-          recentClosed: [trade, ...prev.recentClosed].slice(0, MAX_RECENT),
-        }));
-      } catch { /* ignore */ }
-    });
-
-    es.onerror = () => {
-      setConnected(false);
-      sseWorking.current = false;
-      es.close();
-      esRef.current = null;
-
-      // Mulai HTTP polling sebagai fallback sementara SSE mati
-      startPolling();
-
-      // Coba reconnect SSE setelah delay
-      reconnectTimer.current = setTimeout(connect, RECONNECT_DELAY);
-    };
-  }, [applyPayload, startPolling, stopPolling]);
-
+  // ── Opsi B: update profit lokal tiap detik dari harga terakhir ──
   useEffect(() => {
-    // Ambil snapshot via HTTP dulu agar halaman tidak kosong saat SSE belum konek
-    fetchSnapshotHTTP().then(snap => { if (snap) applyPayload(snap); });
+    const interval = setInterval(() => {
+      const market    = marketRef.current;
+      const positions = positionsRef.current;
+      if (!market || positions.length === 0) return;
 
-    connect();
+      const livePositions  = applyLivePrices(positions, market);
+      const totalFloating  = livePositions.reduce((s, p) => s + p.profit, 0);
 
-    return () => {
-      esRef.current?.close();
-      stopPolling();
-      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-    };
-  }, [connect, applyPayload, stopPolling]);
+      setData(prev => {
+        if (!prev.account) return prev;
+        return {
+          ...prev,
+          positions: livePositions,
+          account: {
+            ...prev.account,
+            equity: prev.account.balance + totalFloating,
+          },
+        };
+      });
+    }, 1_000); // update tiap 1 detik
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // ── Opsi A: polling snapshot dari backend tiap 3 detik ──────────
+  useEffect(() => {
+    // Fetch langsung saat komponen mount
+    fetchSnapshot().then(snap => {
+      if (snap) applySnapshot(snap);
+    });
+
+    const interval = setInterval(async () => {
+      const snap = await fetchSnapshot();
+      if (snap) applySnapshot(snap);
+    }, POLL_INTERVAL);
+
+    return () => clearInterval(interval);
+  }, [applySnapshot]);
 
   return { data, connected };
 }

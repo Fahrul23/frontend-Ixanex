@@ -10,31 +10,31 @@ export function buildDummyData(): LiveData {
 
   const positions: Position[] = [
     {
-      ticket: 1001, magic: 101, module_name: 'XAUUSD-M15', type: 'BUY',
+      ticket: 1001, magic: 101, module_name: 'XAUUSD-M15', symbol: 'XAUUSDc', type: 'BUY',
       lot: 0.10, open_time: isoAgo(47), open_price: 2648.50,
       price_now: 2651.80, sl: 2641.00, tp: 2662.00,
       locked: false, profit: 33.00, swap: 0, commission: -1.50, comment: '',
     },
     {
-      ticket: 1002, magic: 102, module_name: 'XAUUSD-H1', type: 'SELL',
+      ticket: 1002, magic: 102, module_name: 'XAUUSD-H1', symbol: 'XAUUSDc', type: 'SELL',
       lot: 0.05, open_time: isoAgo(132), open_price: 2655.20,
       price_now: 2651.80, sl: 2662.00, tp: 2638.00,
       locked: false, profit: 17.00, swap: 0, commission: -0.75, comment: '',
     },
     {
-      ticket: 1003, magic: 103, module_name: 'EURUSD-H4', type: 'BUY',
+      ticket: 1003, magic: 103, module_name: 'EURUSD-H4', symbol: 'EURUSDc', type: 'BUY',
       lot: 0.20, open_time: isoAgo(310), open_price: 1.08420,
       price_now: 1.08190, sl: 1.07900, tp: 1.09100,
       locked: false, profit: -46.00, swap: -0.80, commission: -3.00, comment: '',
     },
     {
-      ticket: 1004, magic: 101, module_name: 'XAUUSD-M15', type: 'BUY',
+      ticket: 1004, magic: 101, module_name: 'XAUUSD-M15', symbol: 'XAUUSDc', type: 'BUY',
       lot: 0.08, open_time: isoAgo(18), open_price: 2650.10,
       price_now: 2651.80, sl: 2645.00, tp: 2660.00,
       locked: false, profit: 13.60, swap: 0, commission: -1.20, comment: '',
     },
     {
-      ticket: 1005, magic: 104, module_name: 'NAS100-M30', type: 'SELL',
+      ticket: 1005, magic: 104, module_name: 'NAS100-M30', symbol: 'NAS100c', type: 'SELL',
       lot: 0.05, open_time: isoAgo(85), open_price: 17920.0,
       price_now: 17885.0, sl: 17960.0, tp: 17820.0,
       locked: true, profit: 17.50, swap: 0, commission: -0.75, comment: '',

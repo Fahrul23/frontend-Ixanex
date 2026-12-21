@@ -8,7 +8,6 @@ import { DashboardPage }  from './pages/dashboard';
 import { JournalPage }    from './pages/journal';
 import { AnalyticsPage }  from './pages/analytics';
 import { LoginPage }      from './pages/auth/LoginPage';
-import { RegisterPage }   from './pages/auth/RegisterPage';
 import { useAuth }        from './contexts/AuthContext';
 
 function ProtectedApp() {
@@ -104,9 +103,8 @@ function ProtectedApp() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login"    element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/*"        element={<ProtectedApp />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/*"     element={<ProtectedApp />} />
     </Routes>
   );
 }

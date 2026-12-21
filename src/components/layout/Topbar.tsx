@@ -2,6 +2,8 @@ import { AccountInfo, MarketInfo } from '../../hooks/useLive';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { StatusBadge } from '../molecules/StatusBadge';
 import { formatPrice } from '../../helpers/format';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface Props {
   status:     'LIVE' | 'STALE' | 'OFFLINE';
@@ -25,6 +27,13 @@ function fmtBalance(v: number): string {
 export function Topbar({ status, account, market, receivedAt }: Props) {
   const bp = useBreakpoint();
   const isMobile = bp === 'mobile';
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <header className="h-16 bg-surface-sidebar border-b border-surface-border flex items-center justify-between px-4 md:px-6 shrink-0">
@@ -69,8 +78,34 @@ export function Topbar({ status, account, market, receivedAt }: Props) {
           </span>
         )}
 
-        <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-sm font-bold text-white shrink-0">
-          A
+        {/* Avatar + alias + logout */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-sm font-bold text-white shrink-0"
+            title={user?.alias ?? ''}>
+            {user?.alias ? user.alias.slice(0, 1) : 'A'}
+          </div>
+          {!isMobile && user && (
+            <span className="text-xs text-slate-400 font-mono">{user.alias}</span>
+          )}
+          <button
+            onClick={handleLogout}
+            title="Keluar"
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: '28px', height: '28px', borderRadius: '6px',
+              border: '1px solid #1e2d45', backgroundColor: 'transparent',
+              color: '#4b5a7a', cursor: 'pointer', transition: 'color 0.15s, background-color 0.15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color = '#f87171'; e.currentTarget.style.backgroundColor = 'rgba(248,113,113,0.1)'; }}
+            onMouseLeave={e => { e.currentTarget.style.color = '#4b5a7a'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+          >
+            {/* logout icon */}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
         </div>
       </div>
     </header>

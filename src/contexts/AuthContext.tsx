@@ -2,75 +2,57 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { API_BASE } from '../config/api';
 
 interface User {
-  id: number;
-  brokerAccountNumber: string;
   alias: string;
-  name: string | null;
+  brokerAccountNumber: string;
 }
 
 interface AuthContextType {
-  user: User | null;
-  token: string | null;
+  user:    User | null;
+  token:   string | null;
   loading: boolean;
-  login: (brokerAccountNumber: string, password: string) => Promise<void>;
-  register: (brokerAccountNumber: string, password: string, name?: string) => Promise<void>;
-  logout: () => void;
+  login:   (brokerAccountNumber: string) => Promise<void>;
+  logout:  () => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  const [user,    setUser]    = useState<User | null>(null);
+  const [token,   setToken]   = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Verifikasi token tersimpan saat app pertama dibuka
   useEffect(() => {
     const stored = localStorage.getItem('ptrack_token');
-    if (stored) {
-      setToken(stored);
-      // Verify token dengan /api/auth/me
-      fetch(`${API_BASE}/auth/me`, {
-        headers: { Authorization: `Bearer ${stored}` },
-      })
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
-          if (data?.ok) setUser(data.user);
-          else {
-            localStorage.removeItem('ptrack_token');
-            setToken(null);
-          }
-        })
-        .catch(() => {
+    if (!stored) { setLoading(false); return; }
+
+    fetch(`${API_BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${stored}` },
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.ok) {
+          setToken(stored);
+          setUser(data.user);
+        } else {
           localStorage.removeItem('ptrack_token');
-          setToken(null);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
+        }
+      })
+      .catch(() => localStorage.removeItem('ptrack_token'))
+      .finally(() => setLoading(false));
   }, []);
 
-  const login = async (brokerAccountNumber: string, password: string) => {
+  const login = async (brokerAccountNumber: string) => {
     const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
+      method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brokerAccountNumber, password }),
+      body:    JSON.stringify({ brokerAccountNumber }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Login gagal');
+    if (!res.ok) throw new Error(data.error || 'Login gagal.');
     localStorage.setItem('ptrack_token', data.token);
     setToken(data.token);
-    setUser(data.user);
-  };
-
-  const register = async (brokerAccountNumber: string, password: string, name?: string) => {
-    const res = await fetch(`${API_BASE}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brokerAccountNumber, password, name }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Registrasi gagal');
+    setUser({ alias: data.alias, brokerAccountNumber: data.alias });
   };
 
   const logout = () => {
@@ -80,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

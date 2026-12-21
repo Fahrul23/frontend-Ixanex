@@ -2,15 +2,25 @@
 
 /** $1.234,56 with optional + sign */
 export function fmtMoney(val: number, plus = false): string {
-  const abs = Math.abs(val).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   if (val === 0) return '$0,00';
+  // Build "1.234,56": insert '.' as thousands sep, then swap decimal '.' → ','
+  const abs = Math.abs(val)
+    .toFixed(2)
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '_TSEP_')  // placeholder to avoid dot collision
+    .replace('.', ',')
+    .replace(/_TSEP_/g, '.');
   const sign = val > 0 ? (plus ? '+' : '') : '-';
   return `${sign}$${abs}`;
 }
 
 /** $1.234,56 — no sign */
 export function fmtMoneyPlain(val: number): string {
-  return `$${Math.abs(val).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  const abs = Math.abs(val)
+    .toFixed(2)
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '_TSEP_')
+    .replace('.', ',')
+    .replace(/_TSEP_/g, '.');
+  return `$${abs}`;
 }
 
 /** 100.0% — from 0-1 ratio */
@@ -28,7 +38,10 @@ export function fmtPctRaw(val: number, plus = false): string {
 
 /** Price with 2 decimals */
 export function fmtPrice(val: number): string {
-  return val.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return val.toFixed(2)
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '_TSEP_')
+    .replace('.', ',')
+    .replace(/_TSEP_/g, '.');
 }
 
 /** Lot with 2 decimals */

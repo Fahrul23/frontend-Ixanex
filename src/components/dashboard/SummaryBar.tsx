@@ -12,11 +12,11 @@ interface Props {
 function fmt(val: number | null, prefix = ''): string {
   if (val === null) return '—';
   if (prefix === '$') {
-    const abs = Math.abs(val).toFixed(2);
+    const abs = Math.abs(val).toFixed(2).replace('.', ',');
     return val < 0 ? `-$${abs}` : `$${abs}`;
   }
   if (prefix === '%') {
-    const abs = Math.abs(val).toFixed(2);
+    const abs = Math.abs(val).toFixed(2).replace('.', ',');
     return val < 0 ? `-${abs}%` : `${abs}%`;
   }
   return String(val);

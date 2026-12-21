@@ -33,7 +33,7 @@ function buildWeeks(year: number, month: number): Date[][] {
 }
 
 function fmtPnl(val: number): string {
-  const abs = Math.abs(val).toFixed(2);
+  const abs = Math.abs(val).toFixed(2).replace('.', ',');
   return val < 0 ? `-$${abs}` : `+$${abs}`;
 }
 

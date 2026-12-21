@@ -5,6 +5,7 @@ export interface Position {
   ticket:      number;
   magic:       number;
   module_name: string;
+  symbol:      string;   // ← tambah field simbol
   type:        'BUY' | 'SELL';
   lot:         number;
   open_time:   string;
@@ -73,27 +74,31 @@ export interface ClosedTrade {
 const POLL_INTERVAL = 3_000;
 const MAX_RECENT    = 10;
 
-// ── Hitung profit dari open_price dan harga current ──────────────
-// Rumus: priceDiff × lot × contract_size
-// XAU/USD: 1 lot = 100 oz → contract_size = 100
-// FX (EUR/USD dll): 1 lot = 100.000 unit → contract_size = 100000
-// NAS100/US30: 1 lot = 1 kontrak → contract_size = 1
+// ── Hitung contract size dari nama simbol ────────────────────────
+// Baca dari pos.symbol (bukan comment) supaya akurat
 function getContractSize(symbol: string): number {
   const s = symbol.toUpperCase();
+  // XAU/Gold: 1 lot = 100 oz
   if (s.includes('XAU') || s.includes('GOLD')) return 100;
-  if (s.includes('NAS') || s.includes('US30') || s.includes('SPX')) return 1;
-  return 100000; // default FX
+  // Indices: NAS100, US30, SPX500, DAX, dll — 1 lot = 1 kontrak
+  if (s.includes('NAS') || s.includes('US30') || s.includes('SPX')
+    || s.includes('DAX') || s.includes('UK100') || s.includes('N225')) return 1;
+  // Silver: 1 lot = 5000 oz
+  if (s.includes('XAG') || s.includes('SILVER')) return 5000;
+  // Oil: 1 lot = 1000 barel
+  if (s.includes('OIL') || s.includes('WTI') || s.includes('BRENT')) return 1000;
+  // Default FX: 1 lot = 100.000 unit
+  return 100000;
 }
 
-function calcProfit(
-  pos: Position,
-  currentPrice: number,
-): number {
-  const contractSize = getContractSize(pos.comment || pos.module_name || 'XAU');
+function calcProfit(pos: Position, currentPrice: number): number {
+  // Gunakan pos.symbol untuk contract size yang akurat
+  const contractSize = getContractSize(pos.symbol || '');
   const priceDiff = pos.type === 'BUY'
     ? currentPrice - pos.open_price
     : pos.open_price - currentPrice;
   const raw = priceDiff * pos.lot * contractSize;
+  // Tambahkan komisi & swap dari data asli backend
   return parseFloat((raw + pos.commission + pos.swap).toFixed(2));
 }
 

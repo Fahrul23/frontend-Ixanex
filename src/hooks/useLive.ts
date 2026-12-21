@@ -70,64 +70,47 @@ export interface ClosedTrade {
   close_reason: string;
 }
 
-// ── Opsi A: polling interval 3 detik ──────────────────────────────
 const POLL_INTERVAL = 3_000;
 const MAX_RECENT    = 10;
 
-// ── Opsi B: kalkulasi profit lokal ────────────────────────────────
-/**
- * Hitung ulang profit posisi dari harga terbaru (bid untuk BUY, ask untuk SELL).
- * Menggunakan contract size XAU: 1 lot = 100 oz → 1 point = lot × 100 × point_value
- * Ini estimasi — cukup akurat untuk monitoring, bukan untuk eksekusi.
- */
-function recalcProfit(
+// ── Hitung profit dari open_price dan harga current ──────────────
+// Rumus: priceDiff × lot × contract_size
+// XAU/USD: 1 lot = 100 oz → contract_size = 100
+// FX (EUR/USD dll): 1 lot = 100.000 unit → contract_size = 100000
+// NAS100/US30: 1 lot = 1 kontrak → contract_size = 1
+function getContractSize(symbol: string): number {
+  const s = symbol.toUpperCase();
+  if (s.includes('XAU') || s.includes('GOLD')) return 100;
+  if (s.includes('NAS') || s.includes('US30') || s.includes('SPX')) return 1;
+  return 100000; // default FX
+}
+
+function calcProfit(
   pos: Position,
-  bid: number,
-  ask: number,
+  currentPrice: number,
 ): number {
-  if (bid <= 0 || ask <= 0) return pos.profit;
-
-  // Harga penutupan saat ini
-  const curPrice = pos.type === 'BUY' ? bid : ask;
-
-  // Pips bergerak dari open
+  const contractSize = getContractSize(pos.comment || pos.module_name || 'XAU');
   const priceDiff = pos.type === 'BUY'
-    ? curPrice - pos.open_price
-    : pos.open_price - curPrice;
-
-  // Estimasi profit (kontrak XAU standar Exness: 1 lot = 100 oz, harga dalam USD)
-  // Untuk simbol lain rumus bisa berbeda, tapi ini cukup untuk monitoring
-  const profitEstimate = priceDiff * pos.lot * 100;
-
-  // Tambahkan komisi & swap dari data asli
-  return parseFloat((profitEstimate + pos.commission + pos.swap).toFixed(2));
+    ? currentPrice - pos.open_price
+    : pos.open_price - currentPrice;
+  const raw = priceDiff * pos.lot * contractSize;
+  return parseFloat((raw + pos.commission + pos.swap).toFixed(2));
 }
 
-/**
- * Update posisi dengan profit yang dihitung ulang dari harga market terbaru.
- * Juga update price_now supaya kolom "HARGA INI" bergerak.
- */
-function applyLivePrices(
-  positions: Position[],
-  market: MarketInfo | null,
-): Position[] {
-  if (!market || market.bid <= 0) return positions;
-
-  return positions.map(pos => ({
-    ...pos,
-    // Update price_now ke harga market sekarang
-    price_now: pos.type === 'BUY' ? market.bid : market.ask,
-    // Hitung ulang profit
-    profit: recalcProfit(pos, market.bid, market.ask),
-  }));
+// ── State per posisi yang disimpan di ref ────────────────────────
+// Menyimpan harga current terbaru per ticket (diupdate tiap polling & tiap detik)
+interface PosState {
+  pos:          Position;   // data posisi asli dari backend
+  currentPrice: number;     // harga bid/ask terkini untuk posisi ini
+  bid:          number;     // bid terakhir dari market
+  ask:          number;     // ask terakhir dari market
 }
 
-// ── Fetch snapshot via HTTP ────────────────────────────────────────
 async function fetchSnapshot(): Promise<Partial<LiveData> | null> {
   try {
     const res = await fetch(
       `${API_BASE}/live/snapshot?alias=${DEFAULT_ALIAS}`,
-      { signal: AbortSignal.timeout(5000) } // timeout 5 detik per request
+      { signal: AbortSignal.timeout(5000) }
     );
     if (!res.ok) return null;
     return await res.json();
@@ -136,7 +119,6 @@ async function fetchSnapshot(): Promise<Partial<LiveData> | null> {
   }
 }
 
-// ── Hook utama ─────────────────────────────────────────────────────
 export function useLive() {
   const [data, setData] = useState<LiveData>({
     status:       'OFFLINE',
@@ -149,84 +131,123 @@ export function useLive() {
   });
   const [connected, setConnected] = useState(false);
 
-  // Simpan market & posisi asli dari backend (sebelum kalkulasi lokal)
-  const marketRef    = useRef<MarketInfo | null>(null);
-  const positionsRef = useRef<Position[]>([]);
+  // Map ticket → PosState (harga & data posisi terbaru)
+  const posStateRef = useRef<Map<number, PosState>>(new Map());
+  // Balance terakhir dari backend (tidak berubah sampai polling berikutnya)
+  const balanceRef  = useRef<number>(0);
+  // Account terakhir dari backend
+  const accountRef  = useRef<AccountInfo | null>(null);
+
+  // ── Hitung ulang semua posisi dari harga current di ref ─────────
+  const recalcAll = useCallback(() => {
+    const map = posStateRef.current;
+    if (map.size === 0) return;
+
+    const livePositions: Position[] = [];
+    let totalFloating = 0;
+
+    for (const { pos, currentPrice } of map.values()) {
+      const profit = calcProfit(pos, currentPrice);
+      livePositions.push({ ...pos, price_now: currentPrice, profit });
+      totalFloating += profit;
+    }
+
+    setData(prev => {
+      const acc = accountRef.current ?? prev.account;
+      return {
+        ...prev,
+        positions: livePositions,
+        account: acc
+          ? { ...acc, equity: parseFloat((acc.balance + totalFloating).toFixed(2)) }
+          : prev.account,
+      };
+    });
+  }, []);
 
   // ── Terapkan snapshot dari backend ──────────────────────────────
   const applySnapshot = useCallback((snap: Partial<LiveData>) => {
-    if (snap.market)    marketRef.current    = snap.market;
-    if (snap.positions) positionsRef.current = snap.positions;
+    const market     = snap.market;
+    const positions  = snap.positions;
+    const account    = snap.account;
 
-    setData(prev => {
-      const newPositions = snap.positions ?? prev.positions;
-      const market       = snap.market    ?? prev.market;
+    // Update account ref
+    if (account) {
+      accountRef.current = account;
+      balanceRef.current = account.balance;
+    }
 
-      // Langsung kalkulasi profit dari harga terbaru
-      const livePositions = applyLivePrices(newPositions, market);
+    // Update posisi dari backend — reset harga current ke bid/ask terbaru
+    if (positions !== undefined) {
+      const bid = market?.bid ?? 0;
+      const ask = market?.ask ?? 0;
 
-      // Hitung total floating dari posisi yang sudah di-recalc
-      const totalFloating = livePositions.reduce((s, p) => s + p.profit, 0);
+      const newMap = new Map<number, PosState>();
+      for (const pos of positions) {
+        // Ambil harga current dari state lama kalau ada (supaya tidak loncat)
+        const existing = posStateRef.current.get(pos.ticket);
+        const currentPrice = bid > 0
+          ? (pos.type === 'BUY' ? bid : ask)
+          : (existing?.currentPrice ?? pos.price_now);
 
-      // Update equity secara lokal (balance + floating terbaru)
-      const account = snap.account ?? prev.account;
-      const updatedAccount = account
-        ? { ...account, equity: account.balance + totalFloating }
-        : prev.account;
+        newMap.set(pos.ticket, { pos, currentPrice, bid, ask });
+      }
+      posStateRef.current = newMap;
+    } else if (market && posStateRef.current.size > 0) {
+      // Posisi tidak berubah tapi harga market update — perbarui bid/ask
+      const bid = market.bid;
+      const ask = market.ask;
+      for (const [ticket, state] of posStateRef.current) {
+        posStateRef.current.set(ticket, {
+          ...state,
+          bid, ask,
+          currentPrice: state.pos.type === 'BUY' ? bid : ask,
+        });
+      }
+    }
 
-      return {
-        ...prev,
-        status:      (snap.status      ?? prev.status) as LiveData['status'],
-        received_at: snap.received_at  ?? prev.received_at,
-        account:     updatedAccount,
-        guards:      snap.guards       ?? prev.guards,
-        market:      snap.market       ?? prev.market,
-        positions:   livePositions,
-      };
-    });
+    setData(prev => ({
+      ...prev,
+      status:      (snap.status      ?? prev.status) as LiveData['status'],
+      received_at: snap.received_at  ?? prev.received_at,
+      guards:      snap.guards       ?? prev.guards,
+      market:      snap.market       ?? prev.market,
+      // account & positions akan diupdate oleh recalcAll() di bawah
+    }));
 
     setConnected(snap.status === 'LIVE' || snap.status === 'STALE');
-  }, []);
 
-  // ── Opsi B: update profit lokal tiap detik dari harga terakhir ──
+    // Langsung recalc setelah snapshot masuk
+    recalcAll();
+  }, [recalcAll]);
+
+  // ── Opsi B: recalc profit tiap 1 detik ─────────────────────────
+  // Harga tidak berubah di antara polling (tidak ada feed harga live),
+  // tapi ini memastikan UI langsung update setelah snapshot masuk
+  // dan tidak menunggu React batch update berikutnya.
   useEffect(() => {
     const interval = setInterval(() => {
-      const market    = marketRef.current;
-      const positions = positionsRef.current;
-      if (!market || positions.length === 0) return;
-
-      const livePositions  = applyLivePrices(positions, market);
-      const totalFloating  = livePositions.reduce((s, p) => s + p.profit, 0);
-
-      setData(prev => {
-        if (!prev.account) return prev;
-        return {
-          ...prev,
-          positions: livePositions,
-          account: {
-            ...prev.account,
-            equity: prev.account.balance + totalFloating,
-          },
-        };
-      });
-    }, 1_000); // update tiap 1 detik
-
+      recalcAll();
+    }, 1_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [recalcAll]);
 
   // ── Opsi A: polling snapshot dari backend tiap 3 detik ──────────
   useEffect(() => {
-    // Fetch langsung saat komponen mount
-    fetchSnapshot().then(snap => {
-      if (snap) applySnapshot(snap);
-    });
+    let cancelled = false;
 
-    const interval = setInterval(async () => {
+    const poll = async () => {
       const snap = await fetchSnapshot();
-      if (snap) applySnapshot(snap);
-    }, POLL_INTERVAL);
+      if (!cancelled && snap) applySnapshot(snap);
+    };
 
-    return () => clearInterval(interval);
+    // Fetch langsung saat mount
+    poll();
+
+    const interval = setInterval(poll, POLL_INTERVAL);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, [applySnapshot]);
 
   return { data, connected };

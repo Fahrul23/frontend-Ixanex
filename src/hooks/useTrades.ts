@@ -71,7 +71,7 @@ interface TradesState {
   trades:   TradeRecord[];
 }
 
-import { API_BASE, DEFAULT_ALIAS } from '../config/api';
+import { API_BASE } from '../config/api';
 const BASE_URL = `${API_BASE}/trades`;
 
 export function useTrades(year: number, month: number) {
@@ -85,10 +85,12 @@ export function useTrades(year: number, month: number) {
   const fetchData = useCallback(async () => {
     setState(prev => ({ ...prev, loading: true, error: null }));
     try {
-      const alias = DEFAULT_ALIAS;
+      const token = localStorage.getItem('ptrack_token');
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+
       const [monthlyRes, tradesRes] = await Promise.all([
-        fetch(`${BASE_URL}/monthly?alias=${alias}&year=${year}&month=${month}`),
-        fetch(`${BASE_URL}/list?alias=${alias}&year=${year}&month=${month}`),
+        fetch(`${BASE_URL}/monthly?year=${year}&month=${month}`, { headers }),
+        fetch(`${BASE_URL}/list?year=${year}&month=${month}`, { headers }),
       ]);
 
       const monthly: MonthlyStats = monthlyRes.ok

@@ -6,7 +6,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { TradeRecord } from './useTrades';
-import { API_BASE, DEFAULT_ALIAS } from '../config/api';
+import { API_BASE } from '../config/api';
 
 export type PeriodFilter =
   | 'all'
@@ -201,7 +201,10 @@ function filterByPeriod(
 /** Ambil semua trade dari API (semua bulan yang tersedia) */
 async function fetchAllTrades(): Promise<TradeRecord[]> {
   try {
-    const res = await fetch(`${API_BASE}/trades/all?alias=${DEFAULT_ALIAS}`);
+    const token = localStorage.getItem('ptrack_token');
+    const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+
+    const res = await fetch(`${API_BASE}/trades/all`, { headers });
     if (res.ok) {
       const data = await res.json() as TradeRecord[];
       if (Array.isArray(data) && data.length > 0) return data;
@@ -212,7 +215,8 @@ async function fetchAllTrades(): Promise<TradeRecord[]> {
     const reqs = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       return fetch(
-        `${API_BASE}/trades/list?alias=${DEFAULT_ALIAS}&year=${d.getFullYear()}&month=${d.getMonth() + 1}`
+        `${API_BASE}/trades/list?year=${d.getFullYear()}&month=${d.getMonth() + 1}`,
+        { headers }
       ).then(r => r.ok ? r.json() as Promise<TradeRecord[]> : Promise.resolve<TradeRecord[]>([]));
     });
     const results = await Promise.all(reqs);

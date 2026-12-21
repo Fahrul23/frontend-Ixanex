@@ -7,11 +7,51 @@ import { LivePageFull }   from './pages/live';
 import { DashboardPage }  from './pages/dashboard';
 import { JournalPage }    from './pages/journal';
 import { AnalyticsPage }  from './pages/analytics';
+import { LoginPage }      from './pages/auth/LoginPage';
+import { RegisterPage }   from './pages/auth/RegisterPage';
+import { useAuth }        from './contexts/AuthContext';
 
-export default function App() {
-  const { data }   = useLive();
-  const { pathname } = useLocation();
+function ProtectedApp() {
+  const { user, loading } = useAuth();
+  const { data }          = useLive();
+  const { pathname }      = useLocation();
   const bp = useBreakpoint();
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: '#0d1117',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#8b949e',
+          fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+          fontSize: '14px',
+          gap: '10px',
+        }}
+      >
+        <span
+          style={{
+            display: 'inline-block',
+            width: '16px',
+            height: '16px',
+            border: '2px solid #1e2d45',
+            borderTopColor: '#2563eb',
+            borderRadius: '50%',
+            animation: 'spin 0.6s linear infinite',
+          }}
+        />
+        Memuat...
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   // Ambil segment pertama sebagai ID halaman aktif untuk sidebar
   const active = pathname === '/' ? 'live' : pathname.replace('/', '').split('/')[0];
@@ -58,5 +98,15 @@ export default function App() {
         />
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login"    element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/*"        element={<ProtectedApp />} />
+    </Routes>
   );
 }

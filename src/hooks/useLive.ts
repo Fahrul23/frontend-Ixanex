@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { DEFAULT_ALIAS, API_BASE } from '../config/api';
+import { API_BASE } from '../config/api';
 
 export interface Position {
   ticket:      number;
@@ -72,13 +72,17 @@ export interface ClosedTrade {
 }
 
 const POLL_INTERVAL = 3_000; // ms — polling tiap 3 detik
-const MAX_RECENT    = 10;
 
 async function fetchSnapshot(): Promise<Partial<LiveData> | null> {
   try {
+    const token = localStorage.getItem('ptrack_token');
+    if (!token) return null;
     const res = await fetch(
-      `${API_BASE}/live/snapshot?alias=${DEFAULT_ALIAS}`,
-      { signal: AbortSignal.timeout(5000) }
+      `${API_BASE}/live/snapshot`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5000),
+      }
     );
     if (!res.ok) return null;
     return await res.json();

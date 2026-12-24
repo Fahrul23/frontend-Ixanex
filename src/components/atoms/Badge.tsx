@@ -32,8 +32,14 @@ export function MarketBadge({ market }: { market: string }) {
   );
 }
 
-/** Module/strategy name pill */
-export function ModulePill({ name }: { name: string }) {
+/** Module/strategy name pill — fallback ke comment jika module_name kosong */
+export function ModulePill({ name, comment }: { name: string; comment?: string }) {
+  // Kalau module_name kosong atau format MAGIC_xxxxx (belum terdaftar di module_map),
+  // pakai comment dari EA sebagai label
+  const display = (!name || name.startsWith('MAGIC_')) && comment
+    ? comment
+    : name || '—';
+
   return (
     <span style={{
       display: 'inline-block', padding: '2px 8px', borderRadius: '6px',
@@ -41,7 +47,7 @@ export function ModulePill({ name }: { name: string }) {
       backgroundColor: 'rgba(37,99,235,0.15)', color: '#60a5fa',
       whiteSpace: 'nowrap',
     }}>
-      {name}
+      {display}
     </span>
   );
 }

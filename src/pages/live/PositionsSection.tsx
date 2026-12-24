@@ -55,7 +55,7 @@ function PositionCard({ pos, prev, nowMs }: { pos: Position; prev: number; nowMs
     }}>
       {/* Row 1: module pill + direction + profit */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <ModulePill name={pos.module_name} />
+        <ModulePill name={pos.module_name} comment={pos.comment} />
         <DirectionBadge type={pos.type} />
         <span style={{ marginLeft: 'auto' }}>
           <ProfitCell profit={pos.profit} prevProfit={prev} />
@@ -187,7 +187,7 @@ export function PositionsSection({ positions, nowMs }: { positions: Position[]; 
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#1a2744')}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = bgRow)}
                   >
-                    <td style={TD}><ModulePill name={pos.module_name} /></td>
+                    <td style={TD}><ModulePill name={pos.module_name} comment={pos.comment} /></td>
                     <td style={TD}><DirectionBadge type={pos.type} /></td>
                     <td style={{ ...TD, color: C.textMain, fontVariantNumeric: 'tabular-nums' }}>{pos.lot.toFixed(2)}</td>
                     <td style={TD}>{fmtDateTime(pos.open_time)}</td>
